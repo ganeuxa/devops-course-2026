@@ -149,3 +149,26 @@ location /app/ {
 ~~~
 
 Примените sudo nginx -t && sudo systemctl reload nginx. Проверьте curl --cacert ~/devops.crt https://devops.local/app/health и HTTP 200 для статического ресурса /. Снимок проекта — 05-docker-compose.
+## 10. Ansible
+
+Плейбуки находятся в `ansible/`. На Windows управляющий узел работает в Ubuntu 24.04 под WSL. Разместите рабочую копию в `~/devops-course-2026`. Управляемый узел этой работы — отдельная Ubuntu Server 24.04 amd64 в VirtualBox с Host-only адресом `192.168.56.111`. Сеть NAT обеспечивает доступ к APT и GHCR.
+
+- `inventory/bootstrap.ini` использует начальную учётную запись `student` и SSH на 22.
+- `inventory/prod.ini` использует учётную запись `devops` и SSH-ключ `~/.ssh/devops_vm`. Перед первым подключением сверьте отпечаток ключа хоста по консоли VM.
+- `base` устанавливает базовые пакеты, официальный Docker Engine и активирует службу.
+- `ssh` создаёт `devops`, устанавливает открытый ключ, настраивает sudo, отключает вход по паролю и разрешает UFW порты 22 и 80.
+- `nginx` обслуживает HTTP на порту 80 и проксирует запросы к `127.0.0.1:5000`. Перед reload выполняется `nginx -t`.
+- `app` сначала загружает образ `ghcr.io/ganeuxa/devops-ci-app:0d0e11b8c8e10252dd47a9bd11ba078b7f6a6a9f`, затем запускает контейнер и проверяет `/health`. Порт 5000 опубликован только на loopback VM.
+
+~~~bash
+cd ~/devops-course-2026/ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/bootstrap.ini site.yml --syntax-check
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+ansible all -m ping
+ansible-playbook site.yml
+ansible-playbook verify.yml
+curl --fail http://192.168.56.111/health
+~~~
+
+Первый запуск выполняйте на чистой VM со снимком `01-clean-install`. После настройки SSH переходите на основной inventory и повторяйте `site.yml` без паролей. Отдельный `verify.yml` проверяет эффективную конфигурацию SSH, запущенный контейнер с ожидаемым тегом и JSON-ответ приложения. Повторный запуск без изменений должен показывать `changed=0`.

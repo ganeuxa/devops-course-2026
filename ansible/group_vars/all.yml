@@ -1,0 +1,6 @@
+---
+app_image: "ghcr.io/ganeuxa/devops-ci-app"
+app_tag: "0d0e11b8c8e10252dd47a9bd11ba078b7f6a6a9f"
+app_container_name: "devops-ci-app"
+app_host_port: 5000
+app_internal_port: 5000
